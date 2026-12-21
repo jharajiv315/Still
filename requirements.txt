@@ -3,5 +3,4 @@ uvicorn
 pydantic
 joblib
 pandas
-sckitLearn
-React
+scikit-learn
