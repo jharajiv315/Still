@@ -685,30 +685,100 @@ main {
 .result-panel h2 { margin-top: 18px; }
 
 .score {
-  margin: 28px 0 24px;
-  padding: 32px 24px;
-  background: linear-gradient(160deg, #111c16 0%, #1b2e23 100%);
-  border-radius: 22px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  margin: 24px 0 22px;
+  padding: 26px 24px 24px;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 38%, var(--score-glow, rgba(158, 201, 174, 0.16)) 0%, transparent 72%),
+    linear-gradient(160deg, #111c16 0%, #192b21 100%);
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 16px 36px rgba(17, 28, 22, 0.16);
 }
 
-.score > span {
+.gauge-wrap {
+  position: relative;
+  width: min(260px, 100%);
+  margin: 0 auto;
+}
+
+.gauge {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.gauge-progress {
+  transition: stroke-dashoffset 700ms var(--ease-out), stroke 240ms ease;
+}
+
+.gauge-needle {
+  transform-origin: 130px 126px;
+  transition: transform 700ms var(--ease-out);
+}
+
+.gauge-bound {
+  fill: rgba(255, 255, 255, 0.48);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-readout {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-top: 28px;
+}
+
+.score-value {
   display: block;
   color: #ffffff;
-  font-size: 4.5rem;
+  font-size: 3.5rem;
   font-weight: 600;
   letter-spacing: -0.05em;
-  line-height: 1.05;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+.score-scale {
+  margin-top: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.score-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.score-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--score-color, #9ec9ae);
+  background: var(--score-glow, rgba(158, 201, 174, 0.16));
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .score small {
   display: block;
-  color: #9ec9ae;
+  color: rgba(255, 255, 255, 0.72);
   font-size: 0.75rem;
   font-weight: 500;
-  letter-spacing: 0.04em;
-  margin-top: 10px;
+  letter-spacing: 0.02em;
 }
 
 .result-note {
@@ -918,6 +988,7 @@ html[data-input=keyboard] dialog, html[data-input=keyboard] dialog::backdrop, ht
   html { scroll-behavior: auto; }
   .form-content, .result-panel { animation: appear-fade 160ms ease both; }
   .spinner { animation-duration: 1.5s; }
+  .gauge-progress, .gauge-needle { transition: none; }
   .faq-answer, .faq button svg, dialog, dialog::backdrop, .primary-button, .about-button { transition: opacity 150ms ease; transform: none !important; }
   @keyframes appear-fade { from { opacity: 0; } to { opacity: 1; } }
 }

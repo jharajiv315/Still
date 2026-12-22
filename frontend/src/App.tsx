@@ -9,6 +9,92 @@ const numeric: (keyof Answers)[] = ['Age', 'Avg_Daily_Usage_Hours', 'Daily_Unloc
 
 function Mark() { return <svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M6 23c0-12 24-12 24 0M11 16c0-7 14-7 14 0" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>; }
 
+function getScoreTone(score: number) {
+  if (score < 4.5) return { color: '#ff5a4e', track: 'rgba(255, 90, 78, 0.18)', label: 'Low range' };
+  if (score < 6.5) return { color: '#ffb340', track: 'rgba(255, 179, 64, 0.18)', label: 'Moderate range' };
+  if (score < 8.0) return { color: '#6fd195', track: 'rgba(111, 209, 149, 0.18)', label: 'Balanced range' };
+  return { color: '#4cd97b', track: 'rgba(76, 217, 123, 0.18)', label: 'High range' };
+}
+
+function ScoreGauge({ score }: { score: number }) {
+  const [animated, setAnimated] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setAnimated(true));
+    return () => cancelAnimationFrame(id);
+  }, [score]);
+  const clamped = Math.max(0, Math.min(10, score));
+  const ratio = animated ? clamped / 10 : 0;
+  const tone = getScoreTone(clamped);
+  const cx = 130;
+  const cy = 126;
+  const r = 94;
+  const startDeg = -200;
+  const sweepDeg = 220;
+  const polar = (deg: number, radius = r) => {
+    const rad = (deg * Math.PI) / 180;
+    return [cx + radius * Math.cos(rad), cy + radius * Math.sin(rad)] as const;
+  };
+  const [sx, sy] = polar(startDeg);
+  const [ex, ey] = polar(startDeg + sweepDeg);
+  const arcPath = `M ${sx.toFixed(2)} ${sy.toFixed(2)} A ${r} ${r} 0 1 1 ${ex.toFixed(2)} ${ey.toFixed(2)}`;
+  const arcLength = (r * sweepDeg * Math.PI) / 180;
+  const dashOffset = arcLength * (1 - ratio);
+  const needleDeg = -110 + ratio * sweepDeg;
+  const ticks = Array.from({ length: 21 }, (_, i) => {
+    const deg = startDeg + (i / 20) * sweepDeg;
+    const major = i % 5 === 0;
+    const [x1, y1] = polar(deg, r - (major ? 14 : 10));
+    const [x2, y2] = polar(deg, r - 4);
+    const active = i / 20 <= ratio + 0.001;
+    return { x1, y1, x2, y2, major, active, i };
+  });
+  return (
+    <div className="score" style={{ '--score-color': tone.color, '--score-glow': tone.track } as React.CSSProperties}>
+      <div className="gauge-wrap">
+        <svg className="gauge" viewBox="0 0 260 172" aria-hidden="true">
+          {ticks.map(t => (
+            <line
+              key={t.i}
+              x1={t.x1}
+              y1={t.y1}
+              x2={t.x2}
+              y2={t.y2}
+              stroke={t.active ? tone.color : 'rgba(255, 255, 255, 0.18)'}
+              strokeWidth={t.major ? 2 : 1.25}
+              strokeLinecap="round"
+            />
+          ))}
+          <path d={arcPath} fill="none" stroke="rgba(255, 255, 255, 0.1)" strokeWidth="10" strokeLinecap="round" />
+          <path
+            className="gauge-progress"
+            d={arcPath}
+            fill="none"
+            stroke={tone.color}
+            strokeWidth="10"
+            strokeLinecap="round"
+            strokeDasharray={arcLength}
+            strokeDashoffset={dashOffset}
+          />
+          <g className="gauge-needle" style={{ transform: `rotate(${needleDeg}deg)` }}>
+            <line x1={cx} y1={cy - r + 14} x2={cx} y2={cy - r - 2} stroke="#ffffff" strokeWidth="3" strokeLinecap="round" />
+            <circle cx={cx} cy={cy - r} r="5.5" fill={tone.color} stroke="#ffffff" strokeWidth="2.5" />
+          </g>
+          <text x={sx - 4} y={sy + 22} className="gauge-bound" textAnchor="middle">0</text>
+          <text x={ex + 4} y={ey + 22} className="gauge-bound" textAnchor="middle">10</text>
+        </svg>
+        <div className="score-readout">
+          <span className="score-value">{score.toFixed(2)}</span>
+          <span className="score-scale">out of 10</span>
+        </div>
+      </div>
+      <div className="score-meta">
+        <span className="score-pill">{tone.label}</span>
+        <small>Estimated mental health score</small>
+      </div>
+    </div>
+  );
+}
+
 
 export default function App() {
   const [step, setStep] = useState(0);
@@ -128,7 +214,7 @@ export default function App() {
           {step === 0 && <>{number('Age', 'Age', 'Your age', 100, 'years', 10)}{select('Gender', 'Gender', ['Male', 'Female'])}<label className="field"><span>Country</span><input aria-label="Country" aria-invalid={Boolean(fieldErrors.Country)} aria-describedby={fieldErrors.Country ? "Country-error" : undefined} onInvalid={e => validateField("Country", e.currentTarget)} required maxLength={100} autoComplete="country-name" placeholder="e.g. India" value={answers.Country} onChange={e => update('Country', e.target.value)} onBlur={e => { const input = e.currentTarget; input.value = input.value.trim(); update('Country', input.value); validateField('Country', input); }} list="countries"/><datalist id="countries">{['India', 'USA', 'Canada', 'Australia', 'UK', 'Germany', 'Mexico', 'Turkey', 'France', 'Other'].map(c => <option key={c} value={c}/>)}</datalist>{fieldError("Country")}</label>{select('Academic_Level', 'Academic level', ['High School', 'Undergraduate', 'Graduate'])}<div className="field-note"><CircleHelp size={15}/><span>Use the options supported by the model. All fields are required.</span></div></>}
           {step === 1 && <>{select('Most_Used_Platform', 'Most-used platform', ['Facebook', 'LinkedIn', 'Instagram', 'Snapchat', 'Twitter', 'YouTube', 'TikTok', 'LINE', 'KakaoTalk', 'VKontakte', 'WhatsApp', 'WeChat'])}{select('Purpose_Of_Use', 'Main reason for using it', ['Networking', 'Education', 'Entertainment', 'News'])}{number('Avg_Daily_Usage_Hours', 'Daily social media time', 'e.g. 3', 24, 'hours')}{number('Daily_Unlocks', 'Daily phone unlocks', 'e.g. 40', 10000, 'times')}<div className="field-note"><CircleHelp size={15}/><span>Your phone’s screen time settings can help. An estimate is fine.</span></div></>}
           {step === 2 && <>{number('Sleep_Hours_Per_Night', 'Sleep per night', 'e.g. 7.5', 24, 'hours')}{number('Study_Hours', 'Daily study time', 'e.g. 4', 24, 'hours')}{number('Physical_Activity_Hours', 'Daily physical activity', 'e.g. 0.5', 24, 'hours')}{select('Stress_Level', 'Recent stress level', ['Low', 'Medium', 'High', 'Very High'])}<div className="field-note"><Leaf size={15}/><span>Estimates reflect a typical day over the past week.</span></div></>}
-          </fieldset></div>{error && <p className="error-message" role="alert">{error}</p>}<div className="form-footer">{step > 0 ? <button type="button" className="back-button" disabled={busy} onClick={() => goToStep(step - 1)}><ArrowLeft size={16}/> Back</button> : <span className="required-note">All fields are required</span>}<button className="primary-button" type="submit" disabled={busy}>{busy ? <>Calculating score <LoaderCircle className="spinner" size={17}/></> : <>{step === 2 ? 'See my result' : 'Continue'}<ArrowRight size={17}/></>}</button></div><p className="form-caption">{step === 2 ? 'An estimate from the model, not a clinical assessment.' : 'Your answers stay in memory while you move between steps.'}</p></form> : <div className="result-panel"><span className="eyebrow"><Check size={14}/> CHECK-IN COMPLETE</span><h2 ref={heading} tabIndex={-1}>Your check-in result.</h2><p className="form-description">Estimated score based on the 12 inputs you entered.</p><div className="score"><span>{result.toFixed(2)}</span><small>Estimated mental health score</small></div><p className="result-note">This estimate is generated by a Random Forest model trained on student survey data. It is not a medical diagnosis.</p><div className="result-summary"><div><strong>{answers.Sleep_Hours_Per_Night}h</strong><span>Sleep / night</span></div><div><strong>{answers.Avg_Daily_Usage_Hours}h</strong><span>Social media / day</span></div><div><strong>{answers.Stress_Level}</strong><span>Reported stress</span></div></div><button className="primary-button" onClick={reset}>Start a new check-in <RotateCcw size={16}/></button><button className="text-button" onClick={() => setResult(null)}>Review my answers</button></div>}
+          </fieldset></div>{error && <p className="error-message" role="alert">{error}</p>}<div className="form-footer">{step > 0 ? <button type="button" className="back-button" disabled={busy} onClick={() => goToStep(step - 1)}><ArrowLeft size={16}/> Back</button> : <span className="required-note">All fields are required</span>}<button className="primary-button" type="submit" disabled={busy}>{busy ? <>Calculating score <LoaderCircle className="spinner" size={17}/></> : <>{step === 2 ? 'See my result' : 'Continue'}<ArrowRight size={17}/></>}</button></div><p className="form-caption">{step === 2 ? 'An estimate from the model, not a clinical assessment.' : 'Your answers stay in memory while you move between steps.'}</p></form> : <div className="result-panel"><span className="eyebrow"><Check size={14}/> CHECK-IN COMPLETE</span><h2 ref={heading} tabIndex={-1}>Your check-in result.</h2><p className="form-description">Estimated score based on the 12 inputs you entered.</p><ScoreGauge score={result} /><p className="result-note">This estimate is generated by a Random Forest model trained on student survey data. It is not a medical diagnosis.</p><div className="result-summary"><div><strong>{answers.Sleep_Hours_Per_Night}h</strong><span>Sleep / night</span></div><div><strong>{answers.Avg_Daily_Usage_Hours}h</strong><span>Social media / day</span></div><div><strong>{answers.Stress_Level}</strong><span>Reported stress</span></div></div><button className="primary-button" onClick={reset}>Start a new check-in <RotateCcw size={16}/></button><button className="text-button" onClick={() => setResult(null)}>Review my answers</button></div>}
         </div>
       </section>
       <section className="how-section" id="how-it-works"><div><span className="section-label">HOW IT WORKS</span><h2>What the model uses.<br/>And what it doesn’t.</h2><p>Trained on 5,000 student records linking screen habits, sleep, study, and self-reported stress.</p></div><div className="faq-list">{faqs.map(([question, answer], i) => <div className="faq" key={question}><h3><button aria-expanded={openFaq === i} aria-controls={`faq-${i}`} onClick={() => setOpenFaq(openFaq === i ? null : i)}>{question}<Plus size={17}/></button></h3><div className={`faq-answer ${openFaq === i ? 'is-open' : ''}`} id={`faq-${i}`} inert={openFaq !== i}><div><p>{answer}</p></div></div></div>)}</div></section>
