@@ -886,6 +886,31 @@ dialog p { font-size: 0.875rem; color: var(--muted); line-height: 1.7; margin-bo
 .skip-link { position: fixed; z-index: 30; top: 12px; left: 12px; padding: 12px 18px; background: var(--ink); color: #ffffff; border-radius: 999px; transform: translateY(-200%); opacity: 0; pointer-events: none; }
 .skip-link:focus { transform: none; opacity: 1; pointer-events: auto; }
 
+/* Scroll progress hairline & smooth scroll reveals */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 40;
+  background: linear-gradient(90deg, #2E5D2C 0%, #5B8F43 60%, #8FCF6A 100%);
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.reveal-on-scroll {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 480ms var(--ease-out), transform 480ms var(--ease-out);
+}
+
+.reveal-on-scroll.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 /* Hover capability gating (mobile-native) */
 @media (hover: hover) and (pointer: fine) {
   .nav-link:hover { color: var(--ink); }
@@ -986,6 +1011,8 @@ html[data-input=keyboard] dialog, html[data-input=keyboard] dialog::backdrop, ht
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .scroll-progress { display: none; }
+  .reveal-on-scroll { opacity: 1; transform: none; transition: none; }
   .form-content, .result-panel { animation: appear-fade 160ms ease both; }
   .spinner { animation-duration: 1.5s; }
   .gauge-progress, .gauge-needle { transition: none; }

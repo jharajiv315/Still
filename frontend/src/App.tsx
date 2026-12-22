@@ -108,6 +108,7 @@ export default function App() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const scrollBar = useRef<HTMLDivElement>(null);
   const dragState = useRef<{ active: boolean; startY: number; lastY: number; lastTime: number; velocityY: number }>({ active: false, startY: 0, lastY: 0, lastTime: 0, velocityY: 0 });
   const previousView = useRef({ step, result });
   const controller = useRef<AbortController | null>(null);
@@ -140,6 +141,56 @@ export default function App() {
     return () => { document.body.style.overflow = previousOverflow; };
   }, [info]);
   useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    const bar = scrollBar.current;
+    let raf = 0;
+    const updateProgress = () => {
+      raf = 0;
+      if (!bar) return;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      bar.style.transform = `scaleX(${progress})`;
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(updateProgress);
+    };
+    updateProgress();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+
+    const targets = Array.from(document.querySelectorAll<HTMLElement>('.reveal-on-scroll'));
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || !('IntersectionObserver' in window)) {
+      targets.forEach(el => el.classList.add('is-visible'));
+    } else {
+      const observer = new IntersectionObserver(
+        entries => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              observer.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.08, rootMargin: '0px 0px -32px 0px' }
+      );
+      targets.forEach(el => {
+        if (el.getBoundingClientRect().top < window.innerHeight * 0.92) el.classList.add('is-visible');
+        else observer.observe(el);
+      });
+      return () => {
+        if (raf) cancelAnimationFrame(raf);
+        window.removeEventListener('scroll', onScroll);
+        window.removeEventListener('resize', onScroll);
+        observer.disconnect();
+      };
+    }
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
   function update(key: keyof Answers, value: string) { setAnswers(a => ({ ...a, [key]: value })); setError(''); setFieldErrors(errors => ({ ...errors, [key]: undefined })); }
   function validateField(key: keyof Answers, input: HTMLInputElement | HTMLSelectElement) {
     setFieldErrors(errors => ({ ...errors, [key]: input.validationMessage || undefined }));
@@ -203,6 +254,7 @@ export default function App() {
   }
   const faqs = [ ['What does this check-in measure?', 'It uses your daily habits, social media use, and self-reported stress to estimate a mental health score from a trained model. It cannot explain everything about how you feel.'], ['Is this a mental health diagnosis?', 'No. This is an experimental estimate, not a clinical assessment or diagnosis. Speak with a qualified professional if you have concerns about your mental health.'], ['What happens to my answers?', 'Your answers are sent to the prediction service to calculate your result. This interface keeps them in memory only; refreshing or closing this page clears them.'] ];
   return <>
+    <div ref={scrollBar} className="scroll-progress" aria-hidden="true" />
     <a className="skip-link" href="#check-in">Skip to check-in</a>
     <header className="site-header"><div className="header-inner"><a className="brand" href="#" aria-label="Still home"><Mark/><span>still<span className="brand-dot">.</span></span></a><nav aria-label="Main navigation"><a className="nav-link" href="#how-it-works">How it works <ArrowUpRight size={14}/></a><button className="about-button" aria-label="About this check-in" onClick={() => setInfo(true)}><CircleHelp size={16}/><span>About this check-in</span></button></nav></div></header>
     <main>
@@ -217,8 +269,8 @@ export default function App() {
           </fieldset></div>{error && <p className="error-message" role="alert">{error}</p>}<div className="form-footer">{step > 0 ? <button type="button" className="back-button" disabled={busy} onClick={() => goToStep(step - 1)}><ArrowLeft size={16}/> Back</button> : <span className="required-note">All fields are required</span>}<button className="primary-button" type="submit" disabled={busy}>{busy ? <>Calculating score <LoaderCircle className="spinner" size={17}/></> : <>{step === 2 ? 'See my result' : 'Continue'}<ArrowRight size={17}/></>}</button></div><p className="form-caption">{step === 2 ? 'An estimate from the model, not a clinical assessment.' : 'Your answers stay in memory while you move between steps.'}</p></form> : <div className="result-panel"><span className="eyebrow"><Check size={14}/> CHECK-IN COMPLETE</span><h2 ref={heading} tabIndex={-1}>Your check-in result.</h2><p className="form-description">Estimated score based on the 12 inputs you entered.</p><ScoreGauge score={result} /><p className="result-note">This estimate is generated by a Random Forest model trained on student survey data. It is not a medical diagnosis.</p><div className="result-summary"><div><strong>{answers.Sleep_Hours_Per_Night}h</strong><span>Sleep / night</span></div><div><strong>{answers.Avg_Daily_Usage_Hours}h</strong><span>Social media / day</span></div><div><strong>{answers.Stress_Level}</strong><span>Reported stress</span></div></div><button className="primary-button" onClick={reset}>Start a new check-in <RotateCcw size={16}/></button><button className="text-button" onClick={() => setResult(null)}>Review my answers</button></div>}
         </div>
       </section>
-      <section className="how-section" id="how-it-works"><div><span className="section-label">HOW IT WORKS</span><h2>What the model uses.<br/>And what it doesn’t.</h2><p>Trained on 5,000 student records linking screen habits, sleep, study, and self-reported stress.</p></div><div className="faq-list">{faqs.map(([question, answer], i) => <div className="faq" key={question}><h3><button aria-expanded={openFaq === i} aria-controls={`faq-${i}`} onClick={() => setOpenFaq(openFaq === i ? null : i)}>{question}<Plus size={17}/></button></h3><div className={`faq-answer ${openFaq === i ? 'is-open' : ''}`} id={`faq-${i}`} inert={openFaq !== i}><div><p>{answer}</p></div></div></div>)}</div></section>
-    </main><footer className="site-footer"><div className="footer-inner"><a className="brand footer-brand" href="#"><Mark/><span>still.</span></a><span>Student habit &amp; wellbeing estimator.</span><span>Not a clinical tool.</span></div></footer>
+      <section className="how-section reveal-on-scroll" id="how-it-works"><div><span className="section-label">HOW IT WORKS</span><h2>What the model uses.<br/>And what it doesn’t.</h2><p>Trained on 5,000 student records linking screen habits, sleep, study, and self-reported stress.</p></div><div className="faq-list">{faqs.map(([question, answer], i) => <div className="faq" key={question}><h3><button aria-expanded={openFaq === i} aria-controls={`faq-${i}`} onClick={() => setOpenFaq(openFaq === i ? null : i)}>{question}<Plus size={17}/></button></h3><div className={`faq-answer ${openFaq === i ? 'is-open' : ''}`} id={`faq-${i}`} inert={openFaq !== i}><div><p>{answer}</p></div></div></div>)}</div></section>
+    </main><footer className="site-footer reveal-on-scroll"><div className="footer-inner"><a className="brand footer-brand" href="#"><Mark/><span>still.</span></a><span>Student habit &amp; wellbeing estimator.</span><span>Not a clinical tool.</span></div></footer>
     <dialog ref={dialog} onCancel={() => setInfo(false)} onPointerDown={onDialogPointerDown} onPointerMove={onDialogPointerMove} onPointerUp={onDialogPointerUp} onPointerCancel={onDialogPointerUp} onClick={e => { const rect = e.currentTarget.getBoundingClientRect(); if (e.target === e.currentTarget && (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom)) setInfo(false); }} aria-labelledby="about-title"><div className="dialog-grabber" aria-hidden="true"/><button className="close-button" aria-label="Close" onClick={() => setInfo(false)}><X size={20}/></button><span className="section-label">ABOUT THIS CHECK-IN</span><h2 id="about-title">How your estimate<br/>is calculated.</h2><p>Still sends your 12 answers to a FastAPI endpoint running a scikit-learn Random Forest pipeline trained on 5,000 student records.</p><p>The model weighs demographics, social media usage, sleep, study, physical activity, and self-reported stress. Nothing is stored in browser storage, and the result is not a clinical diagnosis.</p><button className="primary-button" onClick={() => setInfo(false)}>Got it <Check size={16}/></button></dialog>
   </>;
 }
